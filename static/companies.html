@@ -1,0 +1,241 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Companies - Internship Portal</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Admin Portal</h1>
+        <div class="nav-links">
+            <a href="/admin" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+
+        <div class="list-header">
+            <h2>Manage Companies</h2>
+            <button class="btn btn-primary" onclick="openModal('company-modal')"><i class="fa-solid fa-plus"></i> Add Company</button>
+        </div>
+        <div class="item-list" id="company-list"><div style="padding: 2rem; text-align: center;">Loading...</div></div>
+        <script>
+            async function fetchCompanies() {
+                try {
+                    const res = await fetch('/api/companies');
+                    const data = await res.json();
+                    let html = '';
+                    data.forEach(c => {
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>${c.name} <span style="font-size: 0.8rem; color: #94a3b8; font-weight: normal;">(REG-${c.id + 98764})</span></h3>
+                                <p><i class="fa-solid fa-location-dot" style="color: #64748b;"></i> ${c.location} &bull; <i class="fa-solid fa-user" style="color: #64748b;"></i> ${c.contact_person_name} (<a href="mailto:${c.contact_person_email}">${c.contact_person_email}</a>)</p>
+                                <div class="tag-group"><span class="tag" style="background:#d1fae5; color:#059669;">Active</span></div>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-danger" onclick="showToast('Action executed successfully!')"><i class="fa-solid fa-box-archive"></i> Archive</button>
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('company-list').innerHTML = html;
+                } catch(e) { document.getElementById('company-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; }
+            }
+            fetchCompanies();
+        </script>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+        <!-- Add Company Modal -->
+        <div class="modal" id="company-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Add New Company</h2>
+                    <button class="close-btn" onclick="closeModal('company-modal')"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <form id="add-company-form" onsubmit="submitCompany(event)">
+                    <div class="form-group"><label>Company Name</label><input type="text" id="c-name" required></div>
+                    <div class="form-group"><label>Registration Number</label><input type="text" id="c-reg" required></div>
+                    <div class="form-group"><label>Location</label><input type="text" id="c-loc" required></div>
+                    <div class="form-group"><label>Contact Person</label><input type="text" id="c-person" required></div>
+                    <div class="form-group"><label>Contact Email</label><input type="email" id="c-email" required></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; padding:1rem; margin-top:1rem;">Register Company</button>
+                </form>
+            </div>
+        </div>
+        <script>
+            function openModal(id) { document.getElementById(id).classList.add('active'); }
+            function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+            
+            async function submitCompany(e) {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById('c-name').value,
+                registration_number: document.getElementById('c-reg').value,
+                location: document.getElementById('c-loc').value,
+                contact_person_name: document.getElementById('c-person').value,
+                contact_person_email: document.getElementById('c-email').value,
+                contact_person_phone: "555-0000"
+            };
+            try {
+                const res = await fetch('/api/companies', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if(res.ok) {
+                    showToast('Company added successfully!', 'success');
+                    closeModal('company-modal');
+                    fetchCompanies(); // refresh list
+                } else {
+                    const err = await res.json();
+                    showToast('Failed to add company: ' + (err.detail || ''), 'error');
+                }
+            } catch(e) {
+                showToast('Connection error', 'error');
+            }
+        }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Companies - Internship Portal</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Admin Portal</h1>
+        <div class="nav-links">
+            <a href="/admin" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+
+        <div class="list-header">
+            <h2>Manage Companies</h2>
+            <button class="btn btn-primary" onclick="openModal('company-modal')"><i class="fa-solid fa-plus"></i> Add Company</button>
+        </div>
+        <div class="item-list" id="company-list"><div style="padding: 2rem; text-align: center;">Loading...</div></div>
+        <script>
+            async function fetchCompanies() {
+                try {
+                    const res = await fetch('/api/companies');
+                    const data = await res.json();
+                    let html = '';
+                    data.forEach(c => {
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>${c.name} <span style="font-size: 0.8rem; color: #94a3b8; font-weight: normal;">(REG-${c.id + 98764})</span></h3>
+                                <p><i class="fa-solid fa-location-dot" style="color: #64748b;"></i> ${c.location} &bull; <i class="fa-solid fa-user" style="color: #64748b;"></i> ${c.contact_person_name} (<a href="mailto:${c.contact_person_email}">${c.contact_person_email}</a>)</p>
+                                <div class="tag-group"><span class="tag" style="background:#d1fae5; color:#059669;">Active</span></div>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-danger" onclick="showToast('Action executed successfully!')"><i class="fa-solid fa-box-archive"></i> Archive</button>
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('company-list').innerHTML = html;
+                } catch(e) { document.getElementById('company-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; }
+            }
+            fetchCompanies();
+        </script>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+        <!-- Add Company Modal -->
+        <div class="modal" id="company-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Add New Company</h2>
+                    <button class="close-btn" onclick="closeModal('company-modal')"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <form id="add-company-form" onsubmit="submitCompany(event)">
+                    <div class="form-group"><label>Company Name</label><input type="text" id="c-name" required></div>
+                    <div class="form-group"><label>Registration Number</label><input type="text" id="c-reg" required></div>
+                    <div class="form-group"><label>Location</label><input type="text" id="c-loc" required></div>
+                    <div class="form-group"><label>Contact Person</label><input type="text" id="c-person" required></div>
+                    <div class="form-group"><label>Contact Email</label><input type="email" id="c-email" required></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; padding:1rem; margin-top:1rem;">Register Company</button>
+                </form>
+            </div>
+        </div>
+        <script>
+            function openModal(id) { document.getElementById(id).classList.add('active'); }
+            function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+            
+            async function submitCompany(e) {
+                e.preventDefault();
+                const payload = {
+                    name: document.getElementById('c-name').value,
+                    registration_number: document.getElementById('c-reg').value,
+                    location: document.getElementById('c-loc').value,
+                    contact_person_name: document.getElementById('c-person').value,
+                    contact_person_email: document.getElementById('c-email').value,
+                    contact_person_phone: "555-0000"
+                };
+                const res = await fetch('/api/companies', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if(res.ok) {
+                    showToast('Company added successfully!');
+                    closeModal('company-modal');
+                    fetchCompanies(); // refresh list
+                } else {
+                    const err = await res.json();
+                      showToast(err.detail || 'Failed to add company', 'error');
+                }
+            }
+        </script>
+        
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post Internship - Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/globals.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Faculty Portal</h1>
+        <div class="nav-links">
+            <a href="/faculty-portal" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color:var(--danger)"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container" style="max-width: 800px;">
+        <div class="list-header">
+            <h2>Post a New Internship</h2>
+        </div>
+        
+        <form id="post-form" onsubmit="handlePost(event)" class="item-row" style="display:block;">
+            <div class="form-group">
+                <label>Internship Title</label>
+                <input type="text" id="p-title" required placeholder="e.g. Software Engineering Intern">
+            </div>
+            
+            <div style="display:flex; gap:1rem;">
+                <div class="form-group" style="flex:1;">
+                    <label>Company</label>
+                    <select id="p-company" required>
+                        <option value="">Loading companies...</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Domain</label>
+                    <select id="p-domain" required>
+                        <option value="IT">IT</option>
+                        <option value="Finance">Finance</option>
+                        <option value="Marketing">Marketing</option>
+                        <option value="Engineering">Engineering</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="p-description" rows="4" required placeholder="Describe the roles and responsibilities..."></textarea>
+            </div>
+            
+            <div style="display:flex; gap:1rem;">
+                <div class="form-group" style="flex:1;">
+                    <label>Duration (Weeks)</label>
+                    <input type="number" id="p-duration" min="4" max="24" required>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Stipend (₹)</label>
+                    <input type="number" id="p-stipend" placeholder="Leave blank if unpaid">
+                </div>
+            </div>
+            
+            <div style="display:flex; gap:1rem;">
+                <div class="form-group" style="flex:1;">
+                    <label>Start Date</label>
+                    <input type="date" id="p-start" required>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>End Date</label>
+                    <input type="date" id="p-end" required>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Application Deadline</label>
+                    <input type="date" id="p-deadline" required>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:1rem; font-size:1rem; margin-top:1rem;"><i class="fa-solid fa-paper-plane"></i> Submit Internship Posting</button>
+        </form>
+    </div>
+    
+    <script>
+        // Load companies for the dropdown
+        async function loadCompanies() {
+            try {
+                const res = await fetch('/api/companies');
+                const data = await res.json();
+                const sel = document.getElementById('p-company');
+                sel.innerHTML = '<option value="">Select a company...</option>';
+                data.forEach(c => {
+                    sel.innerHTML += `<option value="${c.id}">${c.name} (${c.location})</option>`;
+                });
+            } catch(e) { console.error('Failed to load companies'); }
+        }
+        loadCompanies();
+        
+        async function handlePost(e) {
+            e.preventDefault();
+            
+            const payload = {
+                company_id: parseInt(document.getElementById('p-company').value),
+                faculty_id: parseInt(localStorage.getItem('userId')) || 2,
+                title: document.getElementById('p-title').value,
+                description: document.getElementById('p-description').value,
+                domain: document.getElementById('p-domain').value,
+                duration_weeks: parseInt(document.getElementById('p-duration').value),
+                stipend: document.getElementById('p-stipend').value ? parseFloat(document.getElementById('p-stipend').value) : null,
+                start_date: document.getElementById('p-start').value,
+                end_date: document.getElementById('p-end').value,
+                application_deadline: document.getElementById('p-deadline').value
+            };
+            
+            try {
+                const res = await fetch('/api/internships', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if(res.ok) {
+                    document.getElementById('success-modal').classList.add('active');
+                } else {
+                    if (res.status === 409) {
+                        document.getElementById('duplicate-modal').classList.add('active');
+                        return;
+                    }
+                    const err = await res.json();
+                    showToast('Error: ' + JSON.stringify(err.detail), 'error');
+                }
+            } catch(e) {
+                showToast('Connection error', 'error');
+            }
+        }
+        
+        function logout() { localStorage.clear(); window.location.href = '/login'; }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+
+    <!-- Duplicate Modal -->
+    <div id="duplicate-modal" class="modal">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size: 3rem; color: var(--warning); margin-bottom: 1rem;"></i>
+            <h2 style="margin-top: 0;">Internship Already Live</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">You have already posted this exact internship.</p>
+            <div style="display: flex; gap: 1rem; justify-content: center;">
+                <button class="btn btn-secondary" onclick="document.getElementById('duplicate-modal').classList.remove('active')">Close</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Success Modal -->
+    <div id="success-modal" class="modal">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <i class="fa-solid fa-circle-check" style="font-size: 3rem; color: var(--secondary); margin-bottom: 1rem;"></i>
+            <h2 style="margin-top: 0;">Internship Posted Successfully!</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Your internship posting has been submitted and is now pending admin approval.</p>
+            <div style="display: flex; gap: 1rem; justify-content: center;">
+                <button class="btn btn-secondary" onclick="location.reload()">Post Another</button>
+                <a href="/faculty-portal" class="btn btn-primary">Go to Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Temporary development/patch scripts
+patch_*.py
+fix_*.py
+rebuild_*.py
+add_*.py
+update_*.py
+build_*.py
+upgrade_*.py
+generate_*.py
+auth_patch.py
+clean_decorators.py
+dynamic_back.py
+fast_restore.py
+feedback_migration.py
+inject_modals.py
+recover_from_memory.py
+remove_view_btn.py
+restore_ui.py
+
+# Scratch/test files
+test.txt
+1.pdf
+internships.db

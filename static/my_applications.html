@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Portal - Internship Portal</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Student Portal</h1>
+        <div class="nav-links">
+            <a href="/profile" class="nav-link"><i class="fa-solid fa-user"></i> My Profile</a>
+            
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <div id="placement-banner-container"></div>
+        
+        <div class="stats-grid">
+            <div class="stat-card" style="border-top-color: var(--primary);">
+                <h3>TOTAL APPLICATIONS</h3>
+                <div class="value" id="st_tot_apps">0</div>
+                <div class="sub-value">Since registration</div>
+            </div>
+            <div class="stat-card" style="border-top-color: #f59e0b;">
+                <h3>PENDING REVIEW</h3>
+                <div class="value" id="st_pend_apps">0</div>
+                <div class="sub-value">Awaiting response</div>
+            </div>
+            <div class="stat-card" style="border-top-color: #3b82f6;">
+                <h3>SHORTLISTED</h3>
+                <div class="value" id="st_short_apps">0</div>
+                <div class="sub-value">Moving forward</div>
+            </div>
+            <div class="stat-card" style="border-top-color: #ec4899;">
+                <h3>UPCOMING INTERVIEWS</h3>
+                <div class="value" id="st_upc_ivs">0</div>
+                <div class="sub-value">Prepare well!</div>
+            </div>
+        </div>
+
+        <div class="list-header" style="margin-top: 2rem;">
+            <h2 style="margin: 0;">My Applications</h2>
+            <div>
+                <a href="/internships" class="btn btn-success" style="margin-right: 0.5rem;"><i class="fa-solid fa-search"></i> Browse Internships</a>
+                <button class="btn btn-primary" onclick="fetchAllData()"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+            </div>
+        </div>
+        <div class="item-list" id="applications-list">
+            <div style="padding: 2rem; text-align: center; color: var(--text-muted);">Loading your applications...</div>
+        </div>
+
+        <div class="list-header" style="margin-top: 2rem;">
+            <h2 style="margin: 0;">My Interviews</h2>
+        </div>
+        <div class="item-list" id="interviews-list">
+            <div style="padding: 2rem; text-align: center; color: var(--text-muted);">Loading your interviews...</div>
+        </div>
+
+        <script>
+            const uid = localStorage.getItem('userId') || 3;
+            
+            async function fetchStudentReport() {
+                try {
+                    const res = await fetch(`/api/students/${uid}/report`);
+                    const data = await res.json();
+                    document.getElementById('st_tot_apps').innerText = data.applications.total;
+                    document.getElementById('st_pend_apps').innerText = data.applications.pending || 0;
+                    document.getElementById('st_short_apps').innerText = data.applications.shortlisted || 0;
+                    document.getElementById('st_upc_ivs').innerText = data.interviews.upcoming || 0;
+                    
+                    if (data.placement && data.placement.status === 'Placed') {
+                        const stipend = data.placement.stipend ? ` • ₹${data.placement.stipend}/total` : '';
+                        document.getElementById('placement-banner-container').innerHTML = `
+                            <div class="placement-banner" style="background:#059669; color:white; padding:1.5rem; border-radius:var(--radius-lg); margin-bottom:2rem; display:flex; gap:1rem; align-items:center; box-shadow:var(--shadow-md);">
+                                <i class="fa-solid fa-trophy" style="font-size:2rem;"></i>
+                                <div>
+                                    <h2 style="margin:0; font-size:1.25rem;">Congratulations! You are Placed.</h2>
+                                    <p style="margin:0.25rem 0 0 0;">You have accepted an offer from <strong>${data.placement.company}</strong> as a <strong>${data.placement.role}</strong>${stipend}.</p>
+                                </div>
+                            </div>
+                        `;
+                    }
+                } catch(e) {}
+            }
+            
+            async function fetchMyApplications() {
+                try {
+                    const res = await fetch(`/api/students/${uid}/applications`);
+                    const data = await res.json();
+                    let html = '';
+                    if (data.length === 0) {
+                        document.getElementById('applications-list').innerHTML = '<div style="padding: 2rem; text-align: center;">You have not applied to any internships yet.</div>';
+                        return;
+                    }
+                    data.forEach(a => {
+                        const showFeedback = a.status === 'accepted';
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>${a.internship_title}</h3>
+                                <p>Applied on: <strong>${a.applied_at.split('T')[0]}</strong></p>
+                                <div class="tag-group"><span class="tag status-${a.status}">Status: ${a.status.toUpperCase()}</span></div>
+                            </div>
+                            <div class="btn-group">
+                                ${showFeedback ? `<button class="btn btn-success" onclick="openFeedbackModal(${a.internship_id})"><i class="fa-solid fa-star"></i> Leave Feedback</button>` : ''}
+                                <button class="btn btn-danger" ${a.status === 'withdrawn' || a.status === 'rejected' ? 'disabled' : ''} onclick="withdrawApplication(${a.id})"><i class="fa-solid fa-xmark"></i> Withdraw</button>
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('applications-list').innerHTML = html;
+                } catch(e) { document.getElementById('applications-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; }
+            }
+            
+            async function fetchMyInterviews() {
+                try {
+                    const res = await fetch(`/api/students/${uid}/interviews`);
+                    const data = await res.json();
+                    let html = '';
+                    if (data.length === 0) {
+                        document.getElementById('interviews-list').innerHTML = '<div style="padding: 2rem; text-align: center;">No interviews scheduled.</div>';
+                        return;
+                    }
+                    data.forEach(i => {
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>Interview for: ${i.internship_title}</h3>
+                                <p><i class="fa-regular fa-calendar"></i> ${new Date(i.interview_date).toLocaleString()} &bull; <strong>Status:</strong> ${i.status.toUpperCase()}</p>
+                                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;"><i class="fa-solid fa-video"></i> Interview/Meeting Details: ${i.interviewer_details}</p>
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('interviews-list').innerHTML = html;
+                } catch(e) { document.getElementById('interviews-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; }
+            }
+            
+            function fetchAllData() {
+                fetchStudentReport();
+                fetchMyApplications();
+                fetchMyInterviews();
+            }
+            fetchAllData();
+        </script>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+        <!-- Feedback Modal -->
+        <div class="modal" id="feedback-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Submit Post-Internship Feedback</h2>
+                    <button class="close-btn" onclick="closeModal('feedback-modal')"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <form id="feedback-form" onsubmit="submitFeedback(event)">
+                    <div style="display:flex; gap:1rem;">
+                        <div class="form-group" style="flex:1;"><label>Company Culture (1-5)</label><input type="number" id="f-culture" min="1" max="5" required></div>
+                        <div class="form-group" style="flex:1;"><label>Mentorship (1-5)</label><input type="number" id="f-mentor" min="1" max="5" required></div>
+                    </div>
+                    <div style="display:flex; gap:1rem;">
+                        <div class="form-group" style="flex:1;"><label>Learning (1-5)</label><input type="number" id="f-learn" min="1" max="5" required></div>
+                        <div class="form-group" style="flex:1;"><label>Environment (1-5)</label><input type="number" id="f-env" min="1" max="5" required></div>
+                    </div>
+                    <div class="form-group"><label>Overall Rating (1-5)</label><input type="number" id="f-overall" min="1" max="5" required></div>
+                    <div class="form-group"><label>Detailed Comments</label><textarea id="f-comments" rows="3" required></textarea></div>
+                    
+                    <button type="submit" class="btn btn-success" style="width:100%; padding:1rem; margin-top:1rem;">Submit Feedback</button>
+                </form>
+            </div>
+        </div>
+        <script>
+            function openModal(id) { document.getElementById(id).classList.add('active'); }
+            function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+            
+            let currentFeedbackInternshipId = null;
+            function openFeedbackModal(internshipId) {
+                currentFeedbackInternshipId = internshipId;
+                openModal('feedback-modal');
+            }
+
+            async function submitFeedback(e) {
+                e.preventDefault();
+                const payload = {
+                    student_id: parseInt(uid),
+                    internship_id: currentFeedbackInternshipId,
+                    company_culture_rating: parseInt(document.getElementById('f-culture').value),
+                    mentorship_rating: parseInt(document.getElementById('f-mentor').value),
+                    learning_rating: parseInt(document.getElementById('f-learn').value),
+                    environment_rating: parseInt(document.getElementById('f-env').value),
+                    overall_rating: parseInt(document.getElementById('f-overall').value),
+                    comments: document.getElementById('f-comments').value
+                };
+                try {
+                    const res = await fetch('/api/feedback', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(payload)
+                    });
+                    if(res.ok) {
+                        showToast('Feedback submitted successfully! Thank you for rating this internship.');
+                        closeModal('feedback-modal');
+                    } else {
+                        const err = await res.json();
+                        showToast(err.detail || 'Failed to submit feedback', 'error');
+                    }
+                } catch(err) {
+                    showToast('Connection error', 'error');
+                }
+            }
+            
+            async function withdrawApplication(appId) {
+                if(!confirm('Are you sure you want to withdraw this application?')) return;
+                try {
+                    const res = await fetch(`/api/applications/${appId}/status`, {
+                        method: 'PUT',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({status: 'withdrawn'})
+                    });
+                    if(res.ok) {
+                        showToast('Application withdrawn successfully');
+                        fetchAllData();
+                    }
+                } catch(err) {
+                    showToast('Connection error', 'error');
+                }
+            }
+        </script>
+        
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>

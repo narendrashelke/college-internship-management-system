@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login - Internship System</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+        .login-card { background:var(--surface); padding:2.5rem; border-radius:var(--radius-xl); width:100%; max-width:400px; box-shadow:var(--shadow-lg); transition:var(--transition); border: 1px solid var(--border); }
+        .login-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+        .toggle-link { color:var(--primary); cursor:pointer; font-weight:600; text-decoration:none; display:inline-block; margin-top: 1.5rem; font-size:0.9rem; transition:var(--transition); }
+        .toggle-link:hover { color:var(--primary-hover); text-decoration:underline; }
+        .hidden { display: none; }
+        h2 { margin-bottom: 0.5rem; }
+        p { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem; margin-top: 0; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <h2 id="form-title">Welcome Back</h2>
+        <p id="form-subtitle">Sign in to your portal</p>
+        
+        
+        <div style="display:flex; justify-content:center; gap:0.5rem; margin-bottom:1.5rem;" id="role-tabs">
+            <button class="btn btn-secondary" onclick="setRole('student')" id="tab-student">Student</button>
+            <button class="btn btn-secondary" onclick="setRole('faculty')" id="tab-faculty">Faculty</button>
+            <button class="btn btn-secondary" onclick="setRole('admin')" id="tab-admin">Admin</button>
+        </div>
+        <!-- Login Form -->
+
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div class="form-group"><label>Email Address</label><input type="email" id="login-email" required></div>
+            <div class="form-group"><label>Password</label><input type="password" id="login-password" required></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:0.75rem; margin-top:0.5rem; font-size:1rem;">Sign In</button>
+            <div id="register-link-wrapper" style="text-align: center;"><span class="toggle-link" onclick="toggleForm('register')">Don't have an account? Register here.</span></div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+            <div style="display:flex; gap:1rem;">
+                <div class="form-group"><label>First Name</label><input type="text" id="reg-fname" required></div>
+                <div class="form-group"><label>Last Name</label><input type="text" id="reg-lname" required></div>
+            </div>
+            <div class="form-group"><label>Email Address</label><input type="email" id="reg-email" required></div>
+            <div class="form-group"><label>Password</label><input type="password" id="reg-password" required></div>
+            <div class="form-group">
+                <label>Role</label>
+                <select id="reg-role" required onchange="toggleDept()">
+                    <option value="student">Student</option>
+                    <option value="faculty">Faculty</option>
+                    
+                </select>
+            </div>
+            <div class="form-group" id="dept-group">
+                <label>Department</label>
+                <input type="text" id="reg-dept" placeholder="e.g. Computer Science">
+            </div>
+            <button type="submit" class="btn btn-success" style="width:100%; padding:0.75rem; margin-top:0.5rem; font-size:1rem;">Create Account</button>
+            <div style="text-align: center;"><span class="toggle-link" onclick="toggleForm('login')">Already have an account? Sign in.</span></div>
+        </form>
+    </div>
+    
+    <script>
+        function toggleDept() {
+            const role = document.getElementById('reg-role').value;
+            document.getElementById('dept-group').style.display = role === 'admin' ? 'none' : 'block';
+        }
+        
+        function toggleForm(type) {
+            if(type === 'register') {
+                document.getElementById('login-form').classList.add('hidden');
+                document.getElementById('register-form').classList.remove('hidden');
+                document.getElementById('form-title').innerText = "Create an Account";
+                document.getElementById('form-subtitle').innerText = "Join the College Internship Portal";
+            } else {
+                document.getElementById('register-form').classList.add('hidden');
+                document.getElementById('login-form').classList.remove('hidden');
+                document.getElementById('form-title').innerText = "Welcome Back";
+                document.getElementById('form-subtitle').innerText = "Sign in to your portal";
+            }
+        }
+        
+        let currentRole = 'student';
+        
+        function setRole(role) {
+            currentRole = role;
+            document.getElementById('tab-student').classList.replace('btn-primary', 'btn-secondary');
+            document.getElementById('tab-faculty').classList.replace('btn-primary', 'btn-secondary');
+            document.getElementById('tab-admin').classList.replace('btn-primary', 'btn-secondary');
+            
+            document.getElementById('tab-' + role).classList.replace('btn-secondary', 'btn-primary');
+            
+            document.getElementById('form-title').innerText = role.charAt(0).toUpperCase() + role.slice(1) + ' Login';
+            
+            // Hide registration link for Admin
+            const regLink = document.getElementById('register-link-wrapper');
+            if (regLink) {
+                regLink.style.display = (role === 'admin') ? 'none' : 'block';
+            }
+            
+            if (role === 'admin') {
+                document.getElementById('login-email').value = 'admin@system.com';
+                document.getElementById('login-password').value = 'Admin123!';
+            } else if (role === 'faculty') {
+                document.getElementById('login-email').value = 'demo_faculty@system.com';
+                document.getElementById('login-password').value = 'Faculty123!';
+            } else {
+                document.getElementById('login-email').value = 'demo_student@system.com';
+                document.getElementById('login-password').value = 'Student123!';
+            }
+        }
+        
+        window.onload = () => {
+            const role = new URLSearchParams(window.location.search).get('role') || 'student';
+            setRole(role);
+        };
+        
+        async function handleLogin(e) {
+            e.preventDefault();
+            const res = await fetch('/api/auth/login', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({email: document.getElementById('login-email').value, password: document.getElementById('login-password').value})
+            });
+            const data = await res.json();
+            if (res.ok) {
+                localStorage.setItem('userId', data.user_id);
+                localStorage.setItem('userRole', data.role);
+                window.location.href = data.role === 'admin' ? '/admin' : (data.role === 'faculty' ? '/faculty-portal' : '/my-applications');
+            } else alert(data.detail || 'Login failed');
+        }
+        
+        async function handleRegister(e) {
+            e.preventDefault();
+            const payload = {
+                first_name: document.getElementById('reg-fname').value,
+                last_name: document.getElementById('reg-lname').value,
+                email: document.getElementById('reg-email').value,
+                password: document.getElementById('reg-password').value,
+                role: document.getElementById('reg-role').value,
+                department: document.getElementById('reg-dept').value || 'General'
+            };
+            const res = await fetch('/api/auth/register', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (data.role === 'faculty') {
+                    showToast('Registration successful! Your account is pending Admin approval.');
+                    setTimeout(() => { toggleForm('login'); }, 2000);
+                } else {
+                    showToast('Registration successful! Logging you in...');
+                    localStorage.setItem('userId', data.user_id);
+                    localStorage.setItem('userRole', data.role);
+                    window.location.href = data.role === 'admin' ? '/admin' : '/my-applications';
+                }
+            } else showToast(data.detail || 'Registration failed', 'error');
+        }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>

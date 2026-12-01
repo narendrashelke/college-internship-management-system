@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interviews - Internship Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/globals.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Faculty Portal</h1>
+        <div class="nav-links">
+            <a href="/faculty-portal" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        
+        <div class="list-header">
+            <h2>Manage Scheduled Interviews</h2>
+            <button class="btn btn-primary" onclick="openModal('schedule-modal')"><i class="fa-solid fa-calendar-plus"></i> Schedule Interview</button>
+        </div>
+        <div class="item-list" id="interview-list">
+            <div style="padding: 2rem; text-align: center;">Loading scheduled interviews...</div>
+        </div>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        
+        async function fetchInterviews() {
+            try {
+                const res = await fetch('/api/interviews');
+                const data = await res.json();
+                const list = document.getElementById('interview-list');
+                
+                if(data.length === 0) {
+                    list.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">No interviews scheduled yet.</div>';
+                    return;
+                }
+                
+                list.innerHTML = '';
+                data.forEach(i => {
+                    let badgeClass = 'status-pending';
+                    if(i.status === 'completed') badgeClass = 'status-accepted';
+                    if(i.status === 'cancelled') badgeClass = 'status-rejected';
+                    
+                    list.innerHTML += `
+                    <div class="item-row">
+                        <div class="item-main">
+                            <h3>${i.student_name} - ${i.internship_title}</h3>
+                            <p><i class="fa-regular fa-calendar"></i> ${new Date(i.interview_date).toLocaleString('en-US', {dateStyle:'medium', timeStyle:'short'})} &bull; ${i.interviewer_details}</p>
+                            <div class="tag-group"><span class="tag ${badgeClass}">${i.status.toUpperCase()}</span></div>
+                        </div>
+                        <div class="btn-group">
+                            ${i.status !== 'completed' && i.status !== 'cancelled' ? `
+                            <button class="btn btn-success" onclick="updateInterview(${i.id}, 'completed')"><i class="fa-solid fa-check"></i> Mark Complete</button>
+                            <button class="btn btn-warning" onclick="openRescheduleModal(${i.id})"><i class="fa-solid fa-clock"></i> Reschedule</button>
+                            <button class="btn btn-danger" onclick="cancelInterview(${i.id})"><i class="fa-solid fa-xmark"></i> Cancel</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    `;
+                });
+            } catch(e) {
+                console.error(e);
+            }
+        }
+        
+        async function updateInterview(id, newStatus) {
+            try {
+                const res = await fetch(`/api/interviews/${id}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({status: newStatus})
+                });
+                if(res.ok) { showToast('Interview status updated!'); fetchInterviews(); }
+            } catch(e) { showToast('Error', 'error'); }
+        }
+        
+        async function cancelInterview(id) {
+            if(!confirm("Are you sure you want to cancel this interview?")) return;
+            try {
+                const res = await fetch(`/api/interviews/${id}`, { method: 'DELETE' });
+                if(res.ok) { showToast('Interview cancelled.'); fetchInterviews(); }
+            } catch(e) { showToast('Error', 'error'); }
+        }
+        
+        
+        let currentRescheduleId = null;
+
+        function openRescheduleModal(id) {
+            currentRescheduleId = id;
+            openModal('reschedule-modal');
+        }
+
+        async function submitReschedule(e) {
+            e.preventDefault();
+            const newDate = get24HourTimestamp('r');
+            if(!newDate || !currentRescheduleId) return;
+            
+            try {
+                const res = await fetch(`/api/interviews/${currentRescheduleId}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({interview_date: newDate})
+                });
+                if(res.ok) { 
+                    showToast('Rescheduled successfully!', 'success'); 
+                    closeModal('reschedule-modal');
+                    fetchInterviews(); 
+                } else {
+                    showToast('Failed to reschedule', 'error');
+                }
+            } catch(e) { showToast('Error', 'error'); }
+        }
+
+        
+        // Ensure fetchInterviews runs on load, and also after creating a new interview
+
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+
+    
+    <!-- Reschedule Interview Modal -->
+    <div class="modal" id="reschedule-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Reschedule Interview</h2>
+                <button class="close-btn" onclick="closeModal('reschedule-modal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="reschedule-form" onsubmit="submitReschedule(event)">
+                
+                <div style="display:flex; gap:1rem;">
+                    <div class="form-group" style="flex:1;">
+                        <label>Date</label>
+                        <input type="date" id="r-date" required>
+                    </div>
+                    <div class="form-group" style="flex:1.5;">
+                        <label>Time</label>
+                        <div style="display:flex; gap:0.5rem;">
+                            <select id="r-hr" required><option value='01'>01</option><option value='02'>02</option><option value='03'>03</option><option value='04'>04</option><option value='05'>05</option><option value='06'>06</option><option value='07'>07</option><option value='08'>08</option><option value='09'>09</option><option value='10'>10</option><option value='11'>11</option><option value='12'>12</option></select>
+                            <span style="font-weight:bold; align-self:center;">:</span>
+                            <select id="r-min" required><option value='00'>00</option><option value='15'>15</option><option value='30'>30</option><option value='45'>45</option></select>
+                            <select id="r-ampm" required>
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+    
+                <button type="submit" class="btn btn-warning" style="width:100%; padding:1rem; margin-top:1rem; color:#fff;">Confirm Reschedule</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Schedule Interview Modal -->
+    <div class="modal" id="schedule-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Schedule New Interview</h2>
+                <button class="close-btn" onclick="closeModal('schedule-modal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="schedule-form" onsubmit="submitInterview(event)">
+                <div class="form-group">
+                    <label>Select Application</label>
+                    <select id="i-app" required>
+                        <option value="">Loading applications...</option>
+                    </select>
+                </div>
+                
+                <div style="display:flex; gap:1rem;">
+                    <div class="form-group" style="flex:1;">
+                        <label>Date</label>
+                        <input type="date" id="i-date" required>
+                    </div>
+                    <div class="form-group" style="flex:1.5;">
+                        <label>Time</label>
+                        <div style="display:flex; gap:0.5rem;">
+                            <select id="i-hr" required><option value='01'>01</option><option value='02'>02</option><option value='03'>03</option><option value='04'>04</option><option value='05'>05</option><option value='06'>06</option><option value='07'>07</option><option value='08'>08</option><option value='09'>09</option><option value='10'>10</option><option value='11'>11</option><option value='12'>12</option></select>
+                            <span style="font-weight:bold; align-self:center;">:</span>
+                            <select id="i-min" required><option value='00'>00</option><option value='15'>15</option><option value='30'>30</option><option value='45'>45</option></select>
+                            <select id="i-ampm" required>
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+    
+                <div class="form-group">
+                    <label>Interviewer Details (Name, Meeting Link, etc.)</label>
+                    <input type="text" id="i-details" placeholder="e.g. Dr. Smith - Zoom Link: https://..." required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width:100%; padding:1rem; margin-top:1rem;">Schedule Interview</button>
+            </form>
+        </div>
+    </div>
+
+<script>
+
+        
+        function get24HourTimestamp(prefix) {
+            const dateVal = document.getElementById(prefix + '-date').value;
+            if(!dateVal) return null;
+            let hr = parseInt(document.getElementById(prefix + '-hr').value);
+            const min = document.getElementById(prefix + '-min').value;
+            const ampm = document.getElementById(prefix + '-ampm').value;
+            
+            if (ampm === 'PM' && hr !== 12) hr += 12;
+            if (ampm === 'AM' && hr === 12) hr = 0;
+            
+            const hr24 = hr.toString().padStart(2, '0');
+            return `${dateVal} ${hr24}:${min}:00`;
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+        
+        async function loadApplications() {
+            try {
+                const res = await fetch('/api/applications');
+                const data = await res.json();
+                const sel = document.getElementById('i-app');
+                sel.innerHTML = '<option value="">Select an application to schedule...</option>';
+                data.forEach(a => {
+                    // Only show pending or shortlisted for interviews
+                    if(a.status !== 'rejected' && a.status !== 'withdrawn') {
+                        sel.innerHTML += `<option value="${a.id}">${a.student_name} - ${a.internship_title}</option>`;
+                    }
+                });
+            } catch(e) { console.error('Failed to load apps'); }
+        }
+        
+        async function submitInterview(e) {
+            e.preventDefault();
+            const payload = {
+                application_id: parseInt(document.getElementById('i-app').value),
+                interview_date: get24HourTimestamp('i'),
+                interviewer_details: document.getElementById('i-details').value
+            };
+            
+            try {
+                const res = await fetch('/api/interviews', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if(res.ok) {
+                    showToast('Interview scheduled successfully!', 'success');
+                    closeModal('schedule-modal');
+                    fetchInterviews();
+                } else {
+                    const err = await res.json();
+                    showToast('Error: ' + JSON.stringify(err.detail), 'error');
+                }
+            } catch(e) { showToast('Connection error', 'error'); }
+        }
+        
+        // Load on start
+        loadApplications();
+        fetchInterviews();
+
+
+</script>
+</body>
+</html>

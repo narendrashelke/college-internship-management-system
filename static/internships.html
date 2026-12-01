@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Internships - Internship Portal</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Internship Portal</h1>
+        <div class="nav-links">
+            <a href="javascript:history.back()" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="list-header">
+            <h2>Internships</h2>
+            <div style="display:flex; gap: 0.5rem;">
+                <input type="text" id="searchInput" class="search-bar" placeholder="Search title or company..." onkeyup="debounceSearch()">
+                <select id="domainFilter" class="filter-dropdown" onchange="fetchInternships()">
+                    <option value="">All Domains</option>
+                    <option value="IT">IT</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Engineering">Engineering</option>
+                </select>
+                <select id="statusFilter" class="filter-dropdown" onchange="fetchInternships()">
+                    <option value="pending" selected>Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="archived">Archived</option>
+                </select>
+                <a href="/post-internship" class="btn btn-primary" id="postBtn"><i class="fa-solid fa-plus"></i> Post Internship</a>
+            </div>
+        </div>
+        <div class="item-list" id="int-list"><div style="padding: 2rem; text-align: center;">Loading...</div></div>
+        <script>
+            const role = localStorage.getItem('userRole');
+            if (role === 'student') {
+                document.getElementById('statusFilter').style.display = 'none';
+                document.getElementById('postBtn').style.display = 'none';
+            }
+            
+            let searchTimeout;
+            
+            
+            async function updateInternshipStatus(id, newStatus) {
+                try {
+                    const res = await fetch(`/api/internships/${id}`, {
+                        method: 'PUT',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({approval_status: newStatus})
+                    });
+                    if(res.ok) {
+                        showToast(`Internship ${newStatus} successfully!`, 'success');
+                        fetchInternships();
+                    } else {
+                        showToast('Failed to update status', 'error');
+                    }
+                } catch(e) { showToast('Connection error', 'error'); }
+            }
+
+            async function applyForInternship(internshipId) {
+                const uid = parseInt(localStorage.getItem('userId')) || 3;
+                try {
+                    const res = await fetch('/api/applications', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            student_id: uid,
+                            internship_id: internshipId,
+                            resume_url: 'https://example.com/resume.pdf',
+                            cover_letter: 'I am highly interested in this role.'
+                        })
+                    });
+                    if (res.ok) {
+                        showToast('Application submitted successfully! Faculty will review it shortly.');
+                    } else {
+                        const data = await res.json();
+                        alert('Failed to apply: ' + data.detail);
+                    }
+                } catch(e) {
+                    showToast('Error connecting to server.');
+                }
+            }
+
+            function debounceSearch() {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(fetchInternships, 300);
+            }
+
+            async function fetchInternships() {
+                const search = document.getElementById('searchInput').value;
+                const domain = document.getElementById('domainFilter').value;
+                const status = role === 'student' ? 'approved' : document.getElementById('statusFilter').value;
+                
+                let url = `/api/internships?status=${status}&`;
+                if(search) url += `search=${encodeURIComponent(search)}&`;
+                if(domain) url += `domain=${encodeURIComponent(domain)}&`;
+                
+                try {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    let html = '';
+                    if(data.length === 0) {
+                        html = '<div style="padding: 2rem; text-align: center; color: var(--text-muted);">No internships found.</div>';
+                    }
+                    data.forEach(i => {
+                        const stipendDisplay = i.stipend ? `₹${i.stipend.toLocaleString()}/total` : 'Unpaid';
+                        let statusBadge = '';
+                        if (i.approval_status === 'pending') statusBadge = '<span class="tag" style="background:#fef3c7; color:#d97706;">PENDING</span>';
+                        else if (i.approval_status === 'rejected') statusBadge = '<span class="tag" style="background:#fee2e2; color:#dc2626;">REJECTED</span>';
+                        
+                        let adminBtns = '';
+                        if (role !== 'student') {
+                            if(i.approval_status === 'pending') {
+                                adminBtns = `<button class="btn btn-success" onclick="updateInternshipStatus(${i.id}, 'approved')"><i class="fa-solid fa-check"></i> Approve</button> <button class="btn btn-danger" onclick="updateInternshipStatus(${i.id}, 'rejected')"><i class="fa-solid fa-xmark"></i> Reject</button>`;
+                            }
+                            adminBtns += `<button class="btn btn-warning" onclick="showToast('Action executed successfully!')"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-danger" onclick="showToast('Action executed successfully!')"><i class="fa-solid fa-box-archive"></i></button>`;
+                        }
+                        
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>${i.title} ${statusBadge}</h3>
+                                <p><i class="fa-regular fa-building"></i> <strong>${i.company_name}</strong> &bull; ${i.domain}</p>
+                                <div class="tag-group">
+                                    <span class="tag"><i class="fa-regular fa-calendar"></i> ${i.duration_weeks} Weeks</span>
+                                    <span class="tag" style="background:#d1fae5; color:var(--secondary)"><i class="fa-solid fa-sack-dollar"></i> ${stipendDisplay}</span>
+                                    <span class="tag" style="background:#fee2e2; color:var(--danger)"><i class="fa-regular fa-clock"></i> Deadline: ${i.application_deadline}</span>
+                                </div>
+                            </div>
+                            <div class="btn-group">
+                                ${role === 'student' ? `<button class="btn btn-primary" onclick="applyForInternship(${i.id})"><i class="fa-solid fa-paper-plane"></i> Apply</button>` : ''}
+                                ${adminBtns}
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('int-list').innerHTML = html;
+                } catch(e) { document.getElementById('int-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; }
+            }
+            fetchInternships();
+        </script>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evaluations - Faculty Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/globals.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Faculty Portal</h1>
+        <div class="nav-links">
+            <a href="/faculty-portal" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+        
+        <div class="list-header">
+            <h2>Faculty Evaluation Scorecards</h2>
+            <button class="btn btn-primary" onclick="openModal('eval-modal')"><i class="fa-solid fa-plus"></i> New Evaluation</button>
+        </div>
+        <div class="item-list" id="eval-list">
+            <div style="padding: 2rem; text-align: center;">Loading...</div>
+        </div>
+
+    </div>
+
+    <!-- Evaluation Modal -->
+    <div class="modal" id="eval-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Evaluate Placed Student</h2>
+                <button class="close-btn" onclick="closeModal('eval-modal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="eval-form" onsubmit="submitEval(event)">
+                <div class="form-group">
+                    <label>Select Application to Evaluate</label>
+                    <select id="e-app" required>
+                        <option value="">Loading...</option>
+                    </select>
+                </div>
+                
+                <h4 style="margin:1rem 0 0.5rem;">Scorecard (1-100)</h4>
+                <div style="display:flex; gap:1rem;">
+                    <div class="form-group" style="flex:1;"><label>Technical Skills</label><input type="number" id="e-tech" min="1" max="100" required></div>
+                    <div class="form-group" style="flex:1;"><label>Soft Skills</label><input type="number" id="e-soft" min="1" max="100" required></div>
+                    <div class="form-group" style="flex:1;"><label>Punctuality</label><input type="number" id="e-punc" min="1" max="100" required></div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Detailed Feedback & Comments</label>
+                    <textarea id="e-feedback" rows="3" required></textarea>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width:100%; padding:1rem; margin-top:1rem;">Submit Evaluation</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const uid = localStorage.getItem('userId') || 1;
+        
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+        
+        async function loadEvals() {
+            try {
+                const res = await fetch('/api/evaluations');
+                const data = await res.json();
+                let html = '';
+                if(data.length === 0) html = '<div style="padding:2rem;text-align:center;">No evaluations yet.</div>';
+                
+                data.forEach(e => {
+                    const criteria = JSON.parse(e.criteria);
+                    html += `
+                    <div class="item-row">
+                        <div class="item-main">
+                            <h3>${e.student_name}</h3>
+                            <p style="margin-bottom:0.5rem;">Total Score: <strong>${e.total_score.toFixed(1)}/100</strong></p>
+                            <p style="color:var(--text-muted); font-size:0.9rem;">${e.feedback}</p>
+                            <div class="tag-group" style="margin-top:1rem;">
+                                <span class="tag">Tech: ${criteria.technical}/100</span>
+                                <span class="tag">Soft: ${criteria.soft}/100</span>
+                                <span class="tag">Punctuality: ${criteria.punctuality}/100</span>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+                document.getElementById('eval-list').innerHTML = html;
+            } catch(e) {}
+        }
+
+        async function loadApps() {
+            try {
+                const res = await fetch('/api/applications');
+                const data = await res.json();
+                const sel = document.getElementById('e-app');
+                sel.innerHTML = '<option value="">Select student...</option>';
+                data.forEach(a => {
+                    if(a.status === 'accepted') {
+                        sel.innerHTML += `<option value="${a.id}">${a.student_name} - ${a.internship_title}</option>`;
+                    }
+                });
+            } catch(e) {}
+        }
+        
+        async function submitEval(e) {
+            e.preventDefault();
+            const tech = parseInt(document.getElementById('e-tech').value);
+            const soft = parseInt(document.getElementById('e-soft').value);
+            const punc = parseInt(document.getElementById('e-punc').value);
+            const payload = {
+                application_id: parseInt(document.getElementById('e-app').value),
+                evaluator_id: parseInt(uid),
+                criteria: JSON.stringify({technical: tech, soft: soft, punctuality: punc}),
+                total_score: (tech + soft + punc) / 3,
+                feedback: document.getElementById('e-feedback').value
+            };
+            
+            try {
+                const res = await fetch('/api/evaluations', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if(res.ok) {
+                    showToast('Evaluation submitted!', 'success');
+                    closeModal('eval-modal');
+                    loadEvals();
+                } else { showToast('Error saving evaluation', 'error'); }
+            } catch(e) {}
+        }
+
+        loadEvals();
+        loadApps();
+
+        function logout() { localStorage.clear(); window.location.href = '/login'; }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            let icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            setTimeout(() => { toast.classList.remove('toast-show'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+    </script>
+</body>
+</html>

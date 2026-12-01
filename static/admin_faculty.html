@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Faculty | Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/globals.css">
+    <script>
+        
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Admin Portal</h1>
+        <div class="nav-links">
+            <a href="/admin" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div id="toast-container" class="toast-container"></div>
+    <div class="container">
+        <div class="list-header">
+            <div>
+                <h2>Manage Faculty Registrations</h2>
+                <p>Approve or review faculty accounts.</p>
+            </div>
+        </div>
+        <div class="item-list" id="faculty-list"><div style="padding: 2rem; text-align: center;">Loading...</div></div>
+        <script>
+            function showToast(message, type='success') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = `toast toast-${type}`;
+                let icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+                toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+                container.appendChild(toast);
+                void toast.offsetWidth;
+                toast.classList.add('toast-show');
+                setTimeout(() => {
+                    toast.classList.remove('toast-show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
+
+            async function fetchFaculty() {
+                try {
+                    const res = await fetch('/api/admin/faculty');
+                    const data = await res.json();
+                    let html = '';
+                    data.forEach(f => {
+                        let statusHtml = f.is_verified ? '<span class="tag" style="background:#d1fae5; color:#059669;">VERIFIED</span>' : '<span class="tag" style="background:#fef3c7; color:#d97706;">PENDING APPROVAL</span>';
+                        let actionHtml = f.is_verified ? '' : `<button class="btn btn-success" onclick="verifyFaculty(${f.id})"><i class="fa-solid fa-check"></i> Verify Account</button>`;
+                        html += `
+                        <div class="item-row">
+                            <div class="item-main">
+                                <h3>${f.first_name} ${f.last_name}</h3>
+                                <p><i class="fa-solid fa-envelope"></i> ${f.email} | <i class="fa-solid fa-building"></i> ${f.department}</p>
+                                <div class="tag-group" style="margin-top: 0.5rem;">${statusHtml}</div>
+                            </div>
+                            <div class="btn-group">
+                                ${actionHtml}
+                            </div>
+                        </div>`;
+                    });
+                    document.getElementById('faculty-list').innerHTML = html || '<div style="padding:2rem;">No faculty accounts found.</div>';
+                } catch(e) { 
+                    document.getElementById('faculty-list').innerHTML = '<div style="padding: 2rem; text-align: center;">Failed to load data.</div>'; 
+                }
+            }
+
+            async function verifyFaculty(id) {
+                if(!confirm("Are you sure you want to verify this faculty member?")) return;
+                try {
+                    const res = await fetch(`/api/admin/faculty/${id}/verify`, { method: 'PUT' });
+                    if(res.ok) {
+                        showToast('Faculty verified successfully!');
+                        fetchFaculty();
+                    } else {
+                        showToast('Failed to verify faculty', 'error');
+                    }
+                } catch(e) {
+                    showToast('Error connecting to server', 'error');
+                }
+            }
+
+            window.onload = fetchFaculty;
+        </script>
+    </div>
+</body>
+</html>

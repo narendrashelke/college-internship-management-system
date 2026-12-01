@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Dashboard - Internship Portal</title>
+    <link rel="stylesheet" href="/static/globals.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <h1><i class="fa-solid fa-graduation-cap"></i> Faculty Portal</h1>
+        <div class="nav-links">            <a href="/faculty-profile" class="nav-link"><i class="fa-solid fa-user-tie"></i> Faculty Profile</a>
+            <a href="/faculty-portal" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+            <a href="#" class="nav-link" onclick="logout()" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        </div>
+    </nav>
+    <div class="container">
+
+        <div class="list-header">
+            <h2>My Internship Reports</h2>
+            <a href="/post-internship" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Post New Internship</a>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card" style="border-top-color: var(--primary);">
+                <h3>POSTED INTERNSHIPS</h3>
+                <div class="value" id="f_post">0</div>
+                <div class="sub-value">Total active postings</div>
+            </div>
+            <div class="stat-card" style="border-top-color: #f59e0b;">
+                <h3>APPLICATION REVIEW</h3>
+                <div class="value" id="f_app">0%</div>
+                <div class="sub-value"><span id="f_app_sub">0 reviewed / 0 pending</span></div>
+            </div>
+            <div class="stat-card" style="border-top-color: #10b981;">
+                <h3>STUDENT EVALUATIONS</h3>
+                <div class="value" id="f_eval">0.0</div>
+                <div class="sub-value"><span id="f_eval_sub">Average rating across 0 students</span></div>
+            </div>
+            <div class="stat-card" style="border-top-color: #ec4899;">
+                <h3>INTERVIEW SUCCESS</h3>
+                <div class="value" id="f_int">0%</div>
+                <div class="sub-value"><span id="f_int_sub">0 scheduled / 0 completed</span></div>
+            </div>
+        </div>
+        
+        <div class="item-list" style="margin-top: 2rem; border: 1px solid var(--border);">
+            <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); background: #f8fafc; font-weight: 600;">Internship Breakdown (Applications per Listing)</div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); background: #f1f5f9; font-size: 0.8rem; font-weight: bold; color: #64748b;">
+                <div>INTERNSHIP TITLE</div>
+                <div style="text-align:center">TOTAL APPLICATIONS</div>
+                <div style="text-align:center">PENDING</div>
+                <div style="text-align:center">SHORTLISTED</div>
+                <div style="text-align:center">ACCEPTED</div>
+                <div style="text-align:center">REJECTED</div>
+            </div>
+            <div id="breakdown-list"><div style="padding: 2rem; text-align: center; color: var(--text-muted);">Loading reports...</div></div>
+        </div>
+        
+        <div class="btn-group" style="margin-top: 2rem;">
+            <a href="/internships" class="btn btn-secondary"><i class="fa-solid fa-briefcase"></i> View All Internships</a>
+            <a href="/applications" class="btn btn-primary"><i class="fa-solid fa-users-viewfinder"></i> Review Applications</a>
+            <a href="/evaluations" class="btn btn-success" style="background:#10b981;"><i class="fa-solid fa-clipboard-check"></i> Evaluate Students</a>
+            <a href="/interviews" class="btn btn-warning" style="background:#ec4899; color:white; border:none;"><i class="fa-solid fa-video"></i> Manage Interviews</a>
+        </div>
+        <script>
+            async function fetchFacultyData() {
+                const uid = localStorage.getItem('userId') || 2;
+                try {
+                    const res = await fetch(`/api/faculty/${uid}/report`);
+                    const data = await res.json();
+                    document.getElementById('f_post').innerText = data.active_postings || 0;
+                    document.getElementById('f_app').innerText = (data.review_progress || 0) + '%';
+                    document.getElementById('f_eval').innerText = (data.avg_evaluation_score || 0).toFixed(1);
+                    document.getElementById('f_int').innerText = (data.interview_success_rate || 0) + '%';
+                    
+                    if (data.breakdown && data.breakdown.length > 0) {
+                        let html = '';
+                        data.breakdown.forEach(b => {
+                            html += `
+                            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); font-size: 0.95rem; align-items: center;">
+                                <div style="font-weight: 600;">${b.title}</div>
+                                <div style="text-align:center">${b.total}</div>
+                                <div style="text-align:center">${b.pending}</div>
+                                <div style="text-align:center">${b.shortlisted}</div>
+                                <div style="text-align:center">${b.accepted}</div>
+                                <div style="text-align:center">${b.rejected}</div>
+                            </div>`;
+                        });
+                        document.getElementById('breakdown-list').innerHTML = html;
+                    } else {
+                        document.getElementById('breakdown-list').innerHTML = '<div style="padding: 2rem; text-align: center; color: var(--text-muted);">No data available.</div>';
+                    }
+                } catch(e) {}
+            }
+            fetchFacultyData();
+        </script>
+
+    </div>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/login';
+        }
+    </script>
+
+    <!-- Toast Container & Script -->
+    <div id="toast-container"></div>
+    <script>
+        function showToast(message, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let icon = 'fa-circle-info';
+            if(type === 'success') icon = 'fa-circle-check';
+            if(type === 'error') icon = 'fa-circle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon} toast-icon"></i> <div>${message}</div>`;
+            container.appendChild(toast);
+            
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('toast-show');
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+</body>
+</html>
